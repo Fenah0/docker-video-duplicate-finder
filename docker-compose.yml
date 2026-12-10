@@ -1,0 +1,34 @@
+services:
+  # Same settings as the Unraid template container on sestower. Both use the
+  # name VideoDuplicateFinder and the same /config, so only one of them can
+  # exist at a time: remove the template container before `docker compose up`.
+  video-duplicate-finder:
+    # Built and pushed by build_push_docker-video-duplicate-finder.sh.
+    image: ${REGISTRY:-localhost:5000}/docker-video-duplicate-finder:${IMAGE_TAG:-latest}
+    container_name: VideoDuplicateFinder
+    # Started by hand when a scan is wanted.
+    restart: "no"
+    # Low CPU weight on the second CCD, so scans yield to the other services.
+    cpu_shares: 256
+    cpuset: "16-31,48-63"
+    runtime: nvidia
+    environment:
+      USER_ID: ${PUID:-99}
+      GROUP_ID: ${PGID:-100}
+      UMASK: "0000"
+      TZ: ${TZ:-America/Sao_Paulo}
+      DARK_MODE: "1"
+      DISPLAY_WIDTH: "2560"
+      DISPLAY_HEIGHT: "1440"
+      NVIDIA_VISIBLE_DEVICES: ${NVIDIA_VISIBLE_DEVICES:-all}
+      NVIDIA_DRIVER_CAPABILITIES: all
+    ports:
+      - "7820:5800" # web UI
+      - "7920:5900" # VNC
+    volumes:
+      # Settings.json and ScannedFiles.db.
+      - /mnt/data/appdata/VideoDuplicateFinder:/config
+      # Includes list the direct /mnt/diskN and /mnt/cache paths, which skip
+      # the shfs overhead of /mnt/user. slave propagation picks up disks
+      # mounted after the container starts.
+      - /mnt:/mnt:rw,slave
