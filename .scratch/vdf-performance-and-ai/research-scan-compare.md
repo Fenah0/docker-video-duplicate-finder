@@ -5,6 +5,12 @@ Fontes: código upstream do VDF 4.1.1 (extraído, lido, nunca compilado nem exec
 repositório, o projeto vizinho `ses_ai_server` e documentação oficial. Caminhos `VDF.Core/...`,
 `VDF.CLI/...` e `VDF.Benchmarks/...` referem-se ao código upstream 4.1.1. Lista completa de fontes no fim.
 
+> **Atualização de 10/12/2026, 17h30.** Duas recomendações abaixo foram superadas por medições da
+> mesma data, registradas no [plano](adoption-plan.md). O binding nativo (recomendação 3) foi
+> rejeitado porque gera amostras diferentes das do caminho CLI. O gargalo medido é a CPU, não o
+> disco, e 3 leituras por disco (recomendação 1) levariam a cerca de 30 ffmpeg simultâneos, faixa
+> em que cada um recebe menos de um core. Por isso `MaxDegreeOfParallelism` fica em 10.
+
 ## 1. Resumo: as 5 recomendações principais
 
 1. **Corrigir a classificação dos discos e a concorrência por HDD (só configuração, sem risco para

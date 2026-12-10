@@ -20,7 +20,8 @@ Os termos seguem o [GLOSSARY.md](../../GLOSSARY.md) deste repositório.
 | Fidelidade | Só otimizações que não mudam os resultados: 20 amostras, posição exata e `Percent` 99 ficam como estão. |
 | Prioridade de CPU | `cpu_shares` 256, nice 19 e cpuset `16-31,48-63` ficam. A passada inicial roda em janela ociosa. |
 | Classe de drive | Os cinco discos com mais arquivos (disk8, 13, 17, 18, 19) continuam marcados SSD de propósito. É a única alavanca por disco do VDF. |
-| Paralelismo | `MaxDegreeOfParallelism` 15, ou seja, 3 arquivos simultâneos em cada um desses cinco discos e 1 nos demais (30 no total, para 32 CPUs). |
+| Paralelismo | `MaxDegreeOfParallelism` 10: 2 arquivos simultâneos em cada um desses cinco discos e 1 nos outros 14 (24 no total). O gargalo é a CPU, não o disco: os discos do array ficaram abaixo de 20% de uso, e com cerca de 30 ffmpeg simultâneos cada um recebia menos de um core. O valor 15 (29 workers), aplicado e revertido no mesmo dia, ficaria nessa faixa. |
+| Binding nativo do FFmpeg | Rejeitado: produz amostras diferentes das do caminho CLI, e o requisito é resultado idêntico. O modo processo com o wrapper `-threads 1 -filter_threads 1` continua. |
 | Cache | `/mnt/cache` saiu dos includes e dos overrides: o Mover leva os arquivos dele para o array. |
 | Miniaturas de preview | Continuam ligadas. |
 | VDF.CLI | Só depois de medir o efeito das mudanças acima no GUI. |
@@ -32,32 +33,26 @@ Os termos seguem o [GLOSSARY.md](../../GLOSSARY.md) deste repositório.
 
 ## Feito em 2026-12-10
 
-- **Sestower, `Settings.json` do VDF** (container parado): `MaxDegreeOfParallelism` de 10 para 15, `/mnt/cache/siterip/youtube` fora dos includes e `/mnt/cache` fora dos overrides. Cópia de reversão em `/mnt/hdd_cache/temp_archive/VideoDuplicateFinder/parallelism-settings-20261210/Settings.json` (SHA-256 `d26547a60fe86d7ac7f25ad82c1a6ec872fa483ee4f002bbe7fed0582d51b185`), registrada no README do `temp_archive`.
+- **Sestower, `Settings.json` do VDF** (container parado): `/mnt/cache/siterip/youtube` saiu dos includes e `/mnt/cache` dos overrides. `MaxDegreeOfParallelism` foi a 15 às 15h25 e voltou a 10 às 17h00. Cópia de reversão em `/mnt/hdd_cache/temp_archive/VideoDuplicateFinder/parallelism-settings-20261210/Settings.json` (SHA-256 `d26547a60fe86d7ac7f25ad82c1a6ec872fa483ee4f002bbe7fed0582d51b185`), registrada no README do `temp_archive`.
 - **Este repositório:** o workflow de CI herdado só roda no repositório de jlesage; o comentário do cpuset e o `vcs-url` foram corrigidos; o compose não cita mais o cache.
-- **ses-ai-server:** spec e tickets em `ses_ai_server/.scratch/image-embed/` (commit `86e1e662`, local). A sessão do ses-ai-server revisou o contrato e a divisão.
+- **ses-ai-server:** spec e tickets em `ses_ai_server/.scratch/image-embed/` (commit `86e1e662`, publicado no remoto `sestower`). A sessão do ses-ai-server revisou o contrato e a divisão.
+- **A/B do binding nativo, encerrado:** das 15h55 às 17h19 rodou só a rodada em modo processo, parcial, sobre 191 arquivos AV1/VP9. Foi encerrado quando outra sessão confirmou que o binding nativo já tinha sido rejeitado por gerar amostras diferentes. Scripts e logs em `/mnt/hdd_cache/temp_archive/VideoDuplicateFinder/native-ab-20261210/`. O patch do timeout nativo ficou só na branch `native-binding-ab`, sem merge.
 
 ## Próximos passos neste repositório
 
-### 1. Medir o paralelismo novo
+### 1. Terminar a passada inicial pelo GUI
 
-Na próxima passada inicial, com o container iniciado à mão:
+A passada inicial parou às 13h58 em 7.874 de 55.481 entradas, cerca de 2.700 por hora com 24 workers. O resto da `siterip/youtube` é amostrado pelo GUI, iniciado à mão numa janela ociosa. Parar o container com `docker stop -t 60` ou mais, para que os arquivos em processamento não caiam em quarentena falsa. Os arquivos cuja amostragem falhou só são refeitos numa varredura com `AlwaysRetryFailedSampling` ligado.
 
-- conferir no log as linhas `Drive '…': N file(s), concurrency X`: 3 nos cinco discos marcados SSD e 1 nos demais;
-- acompanhar `iostat -x 5` nos discos do array: `%util` perto de 100% com `await` alto nos discos com 3 leituras indica seeks demais, e aí volta-se a 2 (`MaxDegreeOfParallelism` 10);
-- registrar quanto tempo os cinco discos grandes levam em relação aos demais.
+Depois que o GUI mostrar os resultados, mover `/mnt/data/temp_appdata/VideoDuplicateFinder/cli-scan-20261210/` e `image-build-20261210/` para o `temp_archive`.
 
-Parar o container com `docker stop -t 60` ou mais, para que os arquivos em processamento não caiam em quarentena falsa.
+### 2. Antes de ligar a IA ou incluir imagens
 
-### 2. A/B do binding nativo do FFmpeg (precisa de aprovação para rodar)
-
-- Patch: timeout do decodificador nativo de 15 s para 120 s, como o `ffmpeg-timeout.patch` faz no modo processo.
-- Cópia de trabalho do `/config` em `/mnt/data/temp_appdata/VideoDuplicateFinder/native-ab-<data>/` e container temporário com outro nome, lendo as mídias só para leitura.
-- Cerca de 200 arquivos variados (1080p, 4K, HEVC, AV1, 10-bit, rotacionados), amostrados nos dois modos.
-- Critério para ligar `UseNativeFfmpegBinding`: os mesmos grupos de duplicatas a 99% e um relatório da diferença de graybytes por amostra.
-- No mesmo lote, medir o custo da IA local (vídeo inteiro ligado e desligado), para estimar o ganho de levá-la ao servidor.
-- No fim, a cópia de trabalho vai para `temp_archive` ou é apagada.
+O wrapper `rootfs/usr/local/bin/ffmpeg` limita `-threads` e `-filter_threads`, mas as duas chamadas do VDF com `-filter_complex` (a extração de gray e RGB 224 para a IA e o ramo HEIF em mosaico) seguem `-filter_complex_threads`. Antes de ligar a IA ou incluir imagens: acrescentar `-filter_complex_threads 1` ao wrapper, reconstruir a imagem, conferir que as amostras continuam idênticas byte a byte e trocar o container.
 
 ### 3. Adotar o `image.embed` (depois dos tickets 01, 02 e 04 do servidor)
+
+O custo da IA local em CPU, que o A/B mediria, passa a ser medido no ticket 04 do servidor, ao lado da vazão do servidor.
 
 Escrever spec e tickets aqui quando o servidor tiver o `image.embed` com entrada RGB24 e a paridade qualificada. Estes pontos já estão decididos ou ficaram para aquele momento:
 
@@ -70,7 +65,7 @@ Escrever spec e tickets aqui quando o servidor tiver o `image.embed` com entrada
 
 ### 4. VDF.CLI headless
 
-Reavaliar depois do passo 1. Exige publicar o `VDF.CLI` na imagem e passar explicitamente as opções que o CLI sobrescreve (por exemplo `--parallelism` e `--percent`), porque ele lê outro formato de settings.
+Reavaliar depois do passo 1. Hoje o `vdf-cli` é compilado à parte (`cli-scan-20261210/README.md` no sestower), porque a imagem só publica o GUI. Ele lê outro formato de settings, e as opções com padrão (`--parallelism 1`, `--percent 96`, flags booleanas) sobrescrevem o `--settings`, então todas são passadas explicitamente. Nunca rodar o CLI contra o mesmo `/config` com o GUI no ar.
 
 ## Fora do escopo
 
