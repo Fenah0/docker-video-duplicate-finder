@@ -1,0 +1,17 @@
+Raise VDF's ffmpeg sampling timeout from 15 s to 120 s.
+A single-threaded seek into 4K AV1/VP9 60 fps video costs about 12 CPU-seconds, so on a
+busy host the 15 s limit marked those files as sampling failures and wasted the work.
+Only whether a call may finish changes; the frames sampled are the same.
+--- a/VDF.Core/FFTools/FfmpegEngine.cs
++++ b/VDF.Core/FFTools/FfmpegEngine.cs
+@@ -37,7 +37,9 @@ namespace VDF.Core.FFTools {
+ 				return field;
+ 			}
+ 		} = string.Empty;
+-		const int TimeoutDuration = 15_000; //15 seconds
++		// 120 s instead of upstream's 15 s. A single-threaded seek into 4K AV1/VP9 60 fps video costs
++		// ~12 CPU-seconds, so on a busy host 15 s marked those files as sampling failures.
++		const int TimeoutDuration = 120_000; //120 seconds
+ 		public static FFHardwareAccelerationMode HardwareAccelerationMode;
+ 		public static string CustomFFArguments = string.Empty;
+ 

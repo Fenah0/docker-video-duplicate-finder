@@ -52,6 +52,7 @@ PATCHES="\
     file-picker-suggested-start-location.patch \
     disable-ffmpeg-download.patch \
     use-system-onnxruntime.patch \
+    ffmpeg-timeout.patch \
 "
 for PATCH in $PATCHES; do
     echo "Applying $PATCH..."
