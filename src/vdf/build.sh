@@ -53,6 +53,7 @@ PATCHES="\
     disable-ffmpeg-download.patch \
     use-system-onnxruntime.patch \
     ffmpeg-timeout.patch \
+    native-decoder-timeout.patch \
 "
 for PATCH in $PATCHES; do
     echo "Applying $PATCH..."

@@ -1,0 +1,20 @@
+#
+# Give native-binding frame sampling the same per-position timeout as process mode.
+# VideoStreamDecoder defaults to 15 s per position. A 4K AV1/VP9 seek can take longer on
+# a busy host; the position then falls back to process mode, and five such files in a
+# row turn the native binding off for the rest of the scan. Applies after
+# ffmpeg-timeout.patch, which sets TimeoutDuration to 120 s.
+#
+--- a/VDF.Core/FFTools/FfmpegEngine.cs
++++ b/VDF.Core/FFTools/FfmpegEngine.cs
+@@ -313,7 +313,9 @@
+ 			failureCategory = FfmpegErrorCategory.Unknown;
+ 			try {
+ 				FfmpegLogCapture.Reset();
+-				using var vsd = new VideoStreamDecoder(videoFile.Path, GetConfiguredHardwareDeviceType());
++				// Per-position budget equal to the process-mode TimeoutDuration (120 s here)
++				// instead of VideoStreamDecoder's 15 s default.
++				using var vsd = new VideoStreamDecoder(videoFile.Path, GetConfiguredHardwareDeviceType(), TimeoutDuration);
+ 				VideoFrameConverter? converter = null;
+ 				VideoFrameConverter? aiConverter = null;
+ 				Size converterSourceSize = default;
