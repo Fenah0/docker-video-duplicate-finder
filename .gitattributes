@@ -1,0 +1,4 @@
+# The whole tree is a Docker build context and its scripts run on Linux
+# (shebang scripts, rootfs/ copied into the image, patches applied there),
+# so every text file is stored and checked out with LF, Windows included.
+* text=auto eol=lf
