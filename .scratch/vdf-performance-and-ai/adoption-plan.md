@@ -3,7 +3,8 @@
 Status: em andamento. Decisões tomadas com o usuário em 2026-12-10 (GMT-3). As pesquisas que embasam este plano estão nesta pasta:
 
 - [research-scan-compare.md](research-scan-compare.md): desempenho do scan e da comparação no sestower;
-- [research-ai-server-integration.md](research-ai-server-integration.md): integração da IA do VDF ao ses-ai-server.
+- [research-ai-server-integration.md](research-ai-server-integration.md): integração da IA do VDF ao ses-ai-server;
+- [research-native-vs-process-samples.md](research-native-vs-process-samples.md): por que o binding nativo gera amostras diferentes do modo processo.
 
 Os termos seguem o [GLOSSARY.md](../../GLOSSARY.md) deste repositório.
 
@@ -23,7 +24,7 @@ Os termos seguem o [GLOSSARY.md](../../GLOSSARY.md) deste repositório.
 | Prioridade de CPU | `cpu_shares` 256, nice 19 e cpuset `16-31,48-63` ficam. A passada inicial roda em janela ociosa. |
 | Classe de drive | Os cinco discos com mais arquivos (disk8, 13, 17, 18, 19) continuam marcados SSD de propósito. É a única alavanca por disco do VDF. |
 | Paralelismo | `MaxDegreeOfParallelism` 10 e `HddMaxDegreeOfParallelism` 1: 2 arquivos simultâneos em cada um desses cinco discos e 1 nos outros 14 (24 no total). O gargalo é a CPU, não o disco: os discos do array ficaram abaixo de 20% de uso, e com cerca de 30 ffmpeg simultâneos cada um recebia menos de um core. O valor 15 (29 workers), aplicado e revertido no mesmo dia, ficaria nessa faixa. |
-| Binding nativo do FFmpeg | Rejeitado: em 43 arquivos, 0 de 35 tiveram amostras idênticas às do caminho CLI, e o requisito é resultado idêntico. O modo processo com o wrapper `-threads 1 -filter_threads 1` reproduz o banco do GUI byte a byte e continua ([evidência](evidence/native-binding-20261210/README.md)). |
+| Binding nativo do FFmpeg | Rejeitado: em 43 arquivos, 0 de 35 tiveram amostras idênticas às do caminho CLI, e o requisito é resultado idêntico. O modo processo com o wrapper `-threads 1 -filter_threads 1` reproduz o banco do GUI byte a byte e continua ([evidência](evidence/native-binding-20261210/README.md)). A causa foi achada ([pesquisa](research-native-vs-process-samples.md)): o filtro `scale` do modo processo aplica a matriz de cor do frame, que o nativo ignora, e o ffmpeg CLI soma o `start_time` do contêiner. Além disso, o timeout nativo de 15 s, combinado com a classificação de erro, descarta arquivos inteiros como corrompidos. Adotar o modo nativo exigiria quatro patches no VDF: `sws_scale_frame()` com as etiquetas de cor, `start_time` com `best_effort_timestamp`, o timeout e a classificação. |
 | Cache | `/mnt/cache` saiu dos includes e dos overrides: o Mover leva os arquivos dele para o array. |
 | Miniaturas de preview | Continuam ligadas. |
 | VDF.CLI | Só depois de medir o efeito das mudanças acima no GUI. |
@@ -51,6 +52,8 @@ Depois que o GUI mostrar os resultados, mover `/mnt/data/temp_appdata/VideoDupli
 ### 2. Antes de ligar a IA ou incluir imagens
 
 O wrapper `rootfs/usr/local/bin/ffmpeg` limita `-threads` e `-filter_threads`, mas as duas chamadas do VDF com `-filter_complex` (a extração de gray e RGB 224 para a IA e o ramo HEIF em mosaico) seguem `-filter_complex_threads`. Antes de ligar a IA ou incluir imagens: acrescentar `-filter_complex_threads 1` ao wrapper, reconstruir a imagem, conferir que as amostras continuam idênticas byte a byte e trocar o container.
+
+Antes de atualizar o FFmpeg da imagem, repetir o mesmo controle de amostras idênticas. As amostras do modo processo dependem do caminho de cor do filtro `scale` no FFmpeg 8.0, e outra versão pode mudar os bytes de todo o banco ([pesquisa, seção 6](research-native-vs-process-samples.md#6-o-que-fica-sem-prova)).
 
 O ffprobe ainda usa o timeout de 15 s do upstream (`FFProbeEngine.cs`). O scan não registrou falhas de ffprobe, mas o limite pode estourar com o host muito disputado. Se aparecerem falhas de ffprobe, aumentar esse timeout com um patch como o do ffmpeg.
 
