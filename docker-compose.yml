@@ -8,7 +8,8 @@ services:
     container_name: VideoDuplicateFinder
     # Started by hand when a scan is wanted.
     restart: "no"
-    # Low CPU weight on the second CCD, so scans yield to the other services.
+    # Low CPU weight on the upper half of the EPYC 7502's cores (CCDs 4-7 and
+    # their SMT siblings), so scans yield to the other services.
     cpu_shares: 256
     cpuset: "16-31,48-63"
     runtime: nvidia
@@ -28,7 +29,8 @@ services:
     volumes:
       # Settings.json and ScannedFiles.db.
       - /mnt/data/appdata/VideoDuplicateFinder:/config
-      # Includes list the direct /mnt/diskN and /mnt/cache paths, which skip
-      # the shfs overhead of /mnt/user. slave propagation picks up disks
+      # Includes list the direct /mnt/diskN paths, which skip the shfs
+      # overhead of /mnt/user. The cache pool is left out: Mover sends its
+      # files to the array. slave propagation picks up disks
       # mounted after the container starts.
       - /mnt:/mnt:rw,slave

@@ -117,5 +117,5 @@ LABEL \
       org.label-schema.name="video-duplicate-finder" \
       org.label-schema.description="Docker container for Video Duplicate Finder" \
       org.label-schema.version="${DOCKER_IMAGE_VERSION:-unknown}" \
-      org.label-schema.vcs-url="https://github.com/jlesage/docker-video-duplicate-finder" \
+      org.label-schema.vcs-url="https://github.com/Fenah0/docker-video-duplicate-finder" \
       org.label-schema.schema-version="1.0"

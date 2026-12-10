@@ -19,6 +19,9 @@ on:
 jobs:
   build:
     name: Build image
+    # Publishes to jlesage's registries; this fork builds locally with
+    # build_push_docker-video-duplicate-finder.sh.
+    if: ${{ github.repository_owner == 'jlesage' }}
     runs-on: ubuntu-22.04
 
     steps:
@@ -154,7 +157,7 @@ jobs:
     name: Notification
     needs: [ build ]
     runs-on: ubuntu-22.04
-    if: ${{ always() && github.event_name != 'pull_request' }}
+    if: ${{ always() && github.event_name != 'pull_request' && github.repository_owner == 'jlesage' }}
 
     steps:
       - name: Pushover notification
