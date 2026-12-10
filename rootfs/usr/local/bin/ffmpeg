@@ -1,0 +1,7 @@
+#!/bin/sh
+# VDF looks for ffmpeg on PATH, where /usr/local/bin comes before /usr/bin.
+# Each VDF call decodes a single frame. With ffmpeg's default of one thread per visible
+# core, dozens of concurrent calls spawn thousands of threads and overload the host.
+# One decoder and one filter thread per call gives byte-identical samples and is several
+# times faster when many calls run at once.
+exec /usr/bin/ffmpeg -threads 1 -filter_threads 1 "$@"
