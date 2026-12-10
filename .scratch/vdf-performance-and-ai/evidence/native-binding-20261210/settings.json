@@ -1,0 +1,18 @@
+{
+  "IncludeList": [],
+  "ThumbnailCount": 20,
+  "Percent": 99,
+  "PercentDurationDifference": 20,
+  "UsePHashing": true,
+  "CombineGrayscaleAndPHash": true,
+  "PHashRequiredMatchingSampleRatio": 0.6,
+  "IgnoreBlackPixels": true,
+  "IgnoreWhitePixels": false,
+  "ExcludeHardLinks": true,
+  "IncludeSubDirectories": true,
+  "IncludeImages": false,
+  "MaxSamplingDurationSeconds": 0,
+  "HardwareAccelerationMode": 0,
+  "CustomFFArguments": "",
+  "HddMaxDegreeOfParallelism": 2
+}
