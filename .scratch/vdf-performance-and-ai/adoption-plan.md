@@ -17,10 +17,12 @@ Os termos seguem o [GLOSSARY.md](../../GLOSSARY.md) deste repositório.
 | Tema | Decisão |
 | --- | --- |
 | Alvo | A passada inicial, não os rescans. |
-| Fidelidade | Só otimizações que não mudam os resultados: 20 amostras, posição exata e `Percent` 99 ficam como estão. |
+| Fidelidade | Só otimizações que não mudam os resultados. Ficam como o usuário configurou, porque mudá-las muda os resultados: 20 amostras na posição exata, `Percent` 99, `PercentDurationDifference` 20, pHash combinado com gray a 60% das amostras, `IgnoreBlackPixels` e `ExcludeHardLinks` ligados, `IncludeImages`, `UseAiMatching` e `CustomFFArguments` desligados ou vazios. |
+| FFmpeg na imagem | Cada chamada roda com uma thread pelo wrapper `rootfs/usr/local/bin/ffmpeg` (`-threads 1 -filter_threads 1`). Com o threading padrão, cerca de 45 chamadas abriam cerca de 1.600 threads e a carga do host chegou a 394; com uma thread o scan ficou cerca de 6 vezes mais rápido, com amostras idênticas. O timeout de amostragem subiu de 15 s para 120 s (`src/vdf/ffmpeg-timeout.patch`): uma amostra de vídeo 4K AV1/VP9 a 60 fps custa cerca de 12 s de CPU, e as falhas caíram de cerca de 160 para cerca de 3 a cada 5 minutos. O timeout só decide se a chamada termina, não o que ela produz. Sem aceleração por hardware (`HardwareAccelerationMode` 0). |
+| Includes | Apontam direto para `/mnt/disk1` a `/mnt/disk19` (`siterip/youtube`), não para `/mnt/user`, para tirar a carga do shfs. No teste de troca de caminho, as 33 entradas existentes casaram nos caminhos novos com amostras idênticas e sem reamostragem. |
 | Prioridade de CPU | `cpu_shares` 256, nice 19 e cpuset `16-31,48-63` ficam. A passada inicial roda em janela ociosa. |
 | Classe de drive | Os cinco discos com mais arquivos (disk8, 13, 17, 18, 19) continuam marcados SSD de propósito. É a única alavanca por disco do VDF. |
-| Paralelismo | `MaxDegreeOfParallelism` 10: 2 arquivos simultâneos em cada um desses cinco discos e 1 nos outros 14 (24 no total). O gargalo é a CPU, não o disco: os discos do array ficaram abaixo de 20% de uso, e com cerca de 30 ffmpeg simultâneos cada um recebia menos de um core. O valor 15 (29 workers), aplicado e revertido no mesmo dia, ficaria nessa faixa. |
+| Paralelismo | `MaxDegreeOfParallelism` 10 e `HddMaxDegreeOfParallelism` 1: 2 arquivos simultâneos em cada um desses cinco discos e 1 nos outros 14 (24 no total). O gargalo é a CPU, não o disco: os discos do array ficaram abaixo de 20% de uso, e com cerca de 30 ffmpeg simultâneos cada um recebia menos de um core. O valor 15 (29 workers), aplicado e revertido no mesmo dia, ficaria nessa faixa. |
 | Binding nativo do FFmpeg | Rejeitado: em 43 arquivos, 0 de 35 tiveram amostras idênticas às do caminho CLI, e o requisito é resultado idêntico. O modo processo com o wrapper `-threads 1 -filter_threads 1` reproduz o banco do GUI byte a byte e continua ([evidência](evidence/native-binding-20261210/README.md)). |
 | Cache | `/mnt/cache` saiu dos includes e dos overrides: o Mover leva os arquivos dele para o array. |
 | Miniaturas de preview | Continuam ligadas. |
@@ -49,6 +51,8 @@ Depois que o GUI mostrar os resultados, mover `/mnt/data/temp_appdata/VideoDupli
 ### 2. Antes de ligar a IA ou incluir imagens
 
 O wrapper `rootfs/usr/local/bin/ffmpeg` limita `-threads` e `-filter_threads`, mas as duas chamadas do VDF com `-filter_complex` (a extração de gray e RGB 224 para a IA e o ramo HEIF em mosaico) seguem `-filter_complex_threads`. Antes de ligar a IA ou incluir imagens: acrescentar `-filter_complex_threads 1` ao wrapper, reconstruir a imagem, conferir que as amostras continuam idênticas byte a byte e trocar o container.
+
+O ffprobe ainda usa o timeout de 15 s do upstream (`FFProbeEngine.cs`). O scan não registrou falhas de ffprobe, mas o limite pode estourar com o host muito disputado. Se aparecerem falhas de ffprobe, aumentar esse timeout com um patch como o do ffmpeg.
 
 ### 3. Adotar o `image.embed` (depois dos tickets 01, 02 e 04 do servidor)
 
