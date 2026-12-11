@@ -1,0 +1,42 @@
+VDF extraction research, 2026-12-11 (GMT-3)
+Image ID sha256:2844535a5b14f84d554354f8bd8127d08c70e6dbf6de210eb7d5708b6f9ab980
+
+Live container, sampling, 14:04:44 to 14:04:54
+monotonic_s   cpu.stat:usage_usec   nr_throttled
+885322.31     951113197319          0
+885332.21     951279047868          0
+ffmpeg_processes_at_start=23  nice=19  cpu_shares=256  cpu.max="max 100000"
+MaxDegreeOfParallelism=10  HddMaxDegreeOfParallelism=1  MatchingMaxDegreeOfParallelism=0
+
+Host diskstats for the 19 array disks, all workloads, 8.02 s ending 14:08:12
+median_busy_pct=4.8  max_busy_pct=75.8  completed_reads=5139  mean_read_ms=7.16
+
+Synthetic experiments. Each experiment ran in a separate one-CPU container.
+No media mounts, inputs and outputs in tmpfs. nice 19 and cpu_shares=64.
+FFmpeg ran through the image wrapper. Each spacing used a new input.
+Generate each input using D=21 or D=210 seconds:
+ffmpeg -v error -f lavfi -i testsrc2=size=320x180:rate=25 -t D -c:v mpeg4 -threads 1 -g 250 -bf 2 -q:v 6 -y source.mp4
+Filter V = scale=32:32:flags=bicubic,format=gray
+Targets T = k * D/21 seconds for k=1..20, all integer seconds.
+CPU is the delta in cgroup cpu.stat usage_usec for the extraction only.
+Round 1 ran control then candidate. Round 2 ran candidate then control.
+
+Experiment 1, 20 individual requests vs one continuous decode:
+control: ffmpeg -nostdin -v error -ss T -i source.mp4 -vf V -f rawvideo -pix_fmt gray -frames:v 1 pipe:1
+candidate: one input, -vf "select='gte(n,S)*not(mod(n,S))',V" -fps_mode passthrough -pix_fmt gray -f rawvideo -frames:v 20
+S = 25 or 250 frames. Concatenate the control frames in time order. Compare whole outputs with cmp.
+spacing_s round control_cpu_us candidate_cpu_us bytes_each cmp
+1         1     8414538        819779           20480      differs
+1         2     6330701        519060           20480      differs
+10        1     1367148        1044169          20480      differs
+10        2     1281450        1044150          20480      differs
+
+Experiment 2, 20 one-input processes vs four five-input processes:
+Both modes opened the input once per target with -threads 1 -ss T -i source.mp4.
+For each input index i, one output: -map i:v:0 -vf V -frames:v 1 -pix_fmt gray -f rawvideo
+Check both files at each position are 1024 bytes, then compare with cmp.
+spacing_s round control_cpu_us candidate_cpu_us valid_pairs byte_identical
+1         1     6265393        7044811          20          20
+1         2     6509429        6935603          20          20
+10        1     4065548        4116427          20          20
+10        2     4764907        5595297          20          20
